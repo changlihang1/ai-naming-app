@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getModelConfig } from '../lib/models.js';
+import { appendLocal } from '../lib/store.js';
 
 function getSupabase() {
   const url = process.env.SUPABASE_URL;
@@ -153,7 +154,8 @@ async function callMock(onDelta, { requirement = '', style = 'auto' } = {}) {
 
 async function saveHistory({ requirement, result, modelName }) {
   const supabase = getSupabase();
-  if (!supabase) return { saved: false, reason: '未配置 SUPABASE_URL 或密钥' };
+  // 没配 Supabase 时退回本地文件存储，保证演示时历史列表不是空的
+  if (!supabase) return appendLocal({ requirement, result, modelName });
   const { error } = await supabase.from('name_history').insert({
     user_requirement: requirement,
     name_result: result,
