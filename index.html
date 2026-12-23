@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 起名平台</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    background: #f4f6fb;
+    color: #1f2937;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { margin-bottom: 24px; }
+  header h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: 1px; }
+  header p { margin: 0; color: #6b7280; font-size: 14px; }
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(31, 41, 55, .07);
+    padding: 22px;
+    margin-bottom: 20px;
+  }
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+  label { display: block; font-size: 13px; color: #4b5563; margin-bottom: 7px; font-weight: 600; }
+  textarea {
+    width: 100%;
+    min-height: 92px;
+    padding: 12px 14px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #111827;
+    border: 1px solid #dfe3ec;
+    border-radius: 10px;
+    resize: vertical;
+    outline: none;
+    font-family: inherit;
+    transition: border-color .2s;
+  }
+  textarea:focus { border-color: #4f6ef7; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .row .field { flex: 1 1 200px; margin-bottom: 0; }
+  select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 14px;
+    border: 1px solid #dfe3ec;
+    border-radius: 10px;
+    background: #fff;
+    outline: none;
+    font-family: inherit;
+  }
+  select:focus { border-color: #4f6ef7; }
+  .actions { display: flex; align-items: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+  button {
+    font-family: inherit;
+    font-size: 15px;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 26px;
+    cursor: pointer;
+    background: #4f6ef7;
+    color: #fff;
+    white-space: nowrap;
+    transition: background .2s, opacity .2s;
+  }
+  button:hover:not(:disabled) { background: #3f5be0; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.ghost {
+    background: transparent;
+    color: #4f6ef7;
+    border: 1px solid #cfd8f5;
+    padding: 9px 18px;
+    font-size: 13px;
+  }
+  .status { font-size: 13px; color: #6b7280; flex: 1 1 200px; line-height: 1.5; }
+  .status.err { color: #d64545; }
+  #result {
+    white-space: pre-wrap;
+    line-height: 1.9;
+    font-size: 15px;
+    min-height: 200px;
+    color: #111827;
+  }
+  #result .placeholder { color: #9ca3af; }
+  .hr { height: 1px; background: #eef0f6; margin: 18px 0; }
+  .history-item { padding: 14px 0; border-bottom: 1px dashed #eceef4; }
+  .history-item:last-child { border-bottom: none; }
+  .history-meta { font-size: 12px; color: #9ca3af; margin-bottom: 6px; }
+  .history-req { font-size: 14px; color: #4f6ef7; margin-bottom: 6px; }
+  .history-text {
+    font-size: 13px;
+    color: #4b5563;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    max-height: 120px;
+    overflow: hidden;
+    position: relative;
+  }
+  .empty { color: #9ca3af; font-size: 14px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .hint { font-size: 12px; color: #9ca3af; margin: 0 0 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AI 起名平台</h1>
+    <p>多模型切换 · 流式输出 · 起名记录自动入库</p>
+  </header>
+
+  <div class="card">
+    <div class="field">
+      <label for="requirement">起名需求</label>
+      <textarea id="requirement" placeholder="例如：男孩，姓李，国风，希望名字有书卷气"></textarea>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="model">选择模型</label>
+        <select id="model"></select>
+      </div>
+      <div class="field">
+        <label for="style">名字风格</label>
+        <select id="style">
+          <option value="auto">不限</option>
+          <option value="guofeng">国风</option>
+          <option value="modern">现代简约</option>
+          <option value="english">中文名 + 英文名</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="submit">生成名字</button>
+      <span class="status" id="status"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>起名方案</h2>
+    <p class="hint">文字会边生成边显示，不用等全部写完</p>
+    <div id="result"><span class="placeholder">还没有内容，先填写上面的需求吧。</span></div>
+    <div class="hr"></div>
+    <button class="ghost" id="copy">复制结果</button>
+  </div>
+
+  <div class="card">
+    <h2>历史记录</h2>
+    <p class="hint">来自 Supabase 的 name_history 表，最近 20 条</p>
+    <div id="history"><span class="empty">加载中……</span></div>
+  </div>
+</div>
+
+<script>
+  const $requirement = document.getElementById('requirement');
+  const $model = document.getElementById('model');
+  const $style = document.getElementById('style');
+  const $submit = document.getElementById('submit');
+  const $status = document.getElementById('status');
+  const $result = document.getElementById('result');
+  const $copy = document.getElementById('copy');
+  const $history = document.getElementById('history');
+
+  let resultText = '';
+  let loading = false;
+
+  function setStatus(text, isError) {
+    $status.textContent = text || '';
+    $status.className = isError ? 'status err' : 'status';
+  }
+
+  async function loadModels() {
+    try {
+      const resp = await fetch('/api/models');
+      const data = await resp.json();
+      $model.innerHTML = '';
+      (data.models || []).forEach(function (item, index) {
+        const opt = document.createElement('option');
+        opt.value = item.key;
+        opt.textContent = item.label + (item.ready ? '' : '（未配置密钥）');
+        if (index === 0) opt.selected = true;
+        $model.appendChild(opt);
+      });
+      if (!(data.models || []).length) {
+        $model.innerHTML = '<option value="doubao">豆包（火山方舟）</option>';
+      }
+    } catch (err) {
+      $model.innerHTML = '<option value="doubao">豆包（火山方舟）</option>';
+    }
+  }
+
+  async function generate() {
+    const requirement = $requirement.value.trim();
+    if (!requirement) {
+      setStatus('请先填写起名需求', true);
+      $requirement.focus();
+      return;
+    }
+
+    loading = true;
+    $submit.disabled = true;
+    resultText = '';
+    $result.innerHTML = '<span class="placeholder">正在生成……</span>';
+    setStatus('连接模型中……');
+
+    try {
+      const resp = await fetch('/api/name', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requirement: requirement, model: $model.value, style: $style.value })
+      });
+
+      if (!resp.ok && !resp.body) {
+        const err = await resp.json().catch(function () { return {}; });
+        throw new Error(err.error || ('请求失败：' + resp.status));
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let started = false;
+
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+
+        const blocks = buffer.split('\n\n');
+        buffer = blocks.pop() || '';
+
+        for (const block of blocks) {
+          const line = block.split('\n').find(function (l) { return l.trim().startsWith('data:'); });
+          if (!line) continue;
+          let event;
+          try {
+            event = JSON.parse(line.trim().slice(5).trim());
+          } catch (e) {
+            continue;
+          }
+
+          if (event.type === 'start') {
+            setStatus('正在用「' + event.label + '」生成' + (event.mock ? '（本地模拟）' : ''));
+          } else if (event.type === 'delta') {
+            if (!started) {
+              started = true;
+              $result.textContent = '';
+            }
+            resultText += event.text;
+            $result.textContent = resultText;
+          } else if (event.type === 'error') {
+            setStatus(event.message, true);
+          } else if (event.type === 'done') {
+            setStatus(
+              event.saved ? '完成，已存入历史记录' : '完成，但未入库：' + event.saveError,
+              !event.saved
+            );
+          }
+        }
+      }
+      if (!resultText) {
+        $result.innerHTML = '<span class="placeholder">这次没有生成内容，换个说法再试一次。</span>';
+      }
+    } catch (err) {
+      setStatus(err.message || '请求出错', true);
+      if (!resultText) {
+        $result.innerHTML = '<span class="placeholder">生成失败，请稍后重试。</span>';
+      }
+    } finally {
+      loading = false;
+      $submit.disabled = false;
+      loadHistory();
+    }
+  }
+
+  async function loadHistory() {
+    try {
+      const resp = await fetch('/api/history?limit=20');
+      const data = await resp.json();
+      const records = data.records || [];
+      if (!records.length) {
+        $history.innerHTML = '<span class="empty">' + (data.note || '暂无记录') + '</span>';
+        return;
+      }
+      $history.innerHTML = '';
+      records.forEach(function (item) {
+        const box = document.createElement('div');
+        box.className = 'history-item';
+
+        const meta = document.createElement('div');
+        meta.className = 'history-meta';
+        meta.textContent = item.model_name + ' · ' + new Date(item.created_at).toLocaleString('zh-CN');
+
+        const req = document.createElement('div');
+        req.className = 'history-req';
+        req.textContent = item.user_requirement;
+
+        const text = document.createElement('div');
+        text.className = 'history-text';
+        text.textContent = item.name_result;
+
+        box.appendChild(meta);
+        box.appendChild(req);
+        box.appendChild(text);
+        $history.appendChild(box);
+      });
+    } catch (err) {
+      $history.innerHTML = '<span class="empty">历史记录加载失败</span>';
+    }
+  }
+
+  $submit.addEventListener('click', function () {
+    if (!loading) generate();
+  });
+
+  $requirement.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !loading) generate();
+  });
+
+  $copy.addEventListener('click', async function () {
+    if (!resultText) { setStatus('还没有可复制的内容', true); return; }
+    try {
+      await navigator.clipboard.writeText(resultText);
+      setStatus('已复制到剪贴板');
+    } catch (err) {
+      setStatus('复制失败，请手动选择文字', true);
+    }
+  });
+
+  loadModels();
+  loadHistory();
+</script>
+</body>
+</html>
